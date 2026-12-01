@@ -30,9 +30,9 @@ docs/
 
 The first milestone is centered on a configurable contestant count with a single host machine serving the application over a local network.
 
-The first content model should support a mixed set of trivia, prompts, and challenge-style actions.
+The first content model uses three wheel categories: challenges/prompts, rules, and actions.
 
-The core loop is turn-based: the active contestant spins the wheel, resolves the resulting question, prompt, rule, or action, and then play moves to the next contestant.
+The core loop is turn-based: the active contestant draws the next entry from a shuffled wheel deck, resolves the resulting prompt, rule, or action, and then play moves to the next contestant. After the last deck entry is drawn, the following spin shows “The End” and finishes the game.
 
 Game content and director behavior are expected to come from human-editable files loaded before play rather than being hard-coded into the app.
 
@@ -48,7 +48,7 @@ Persistence should preserve at least:
 
 - Current game and round state
 - Turn order and active contestant
-- Wheel contents and used prompts
+- Remaining shuffled wheel deck
 - Loaded content set and director configuration
 - Scores and penalties
 - Current player rules

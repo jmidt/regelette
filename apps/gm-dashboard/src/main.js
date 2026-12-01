@@ -22,6 +22,7 @@ function App() {
     const [title, setTitle] = React.useState(initialState.game.title);
     const [playersInput, setPlayersInput] = React.useState(initialState.game.players.map((player) => player.name).join(", "));
     const [maxRoomRulesInput, setMaxRoomRulesInput] = React.useState("0");
+    const [actionCopiesInput, setActionCopiesInput] = React.useState("2");
     const [isBusy, setIsBusy] = React.useState(false);
     const [error, setError] = React.useState(null);
     const activePlayer = state.game.players.find((player) => player.id === state.game.turn.currentPlayerId);
@@ -111,7 +112,8 @@ function App() {
                 },
             });
             if (!response.ok) {
-                throw new Error(`spin request failed: ${response.status}`);
+                const payload = await response.json().catch(() => ({}));
+                throw new Error(payload.error ?? `spin request failed: ${response.status}`);
             }
             const payload = await response.json();
             setState({
@@ -255,10 +257,12 @@ function App() {
                     playerNames: playerNames.length > 0 ? playerNames : ["Player 1", "Player 2", "Player 3"],
                     totalRounds: 15,
                     maxRoomRules,
+                    actionCopiesPerItem: Math.max(0, Math.floor(Number(actionCopiesInput) || 0)),
                 }),
             });
             if (!response.ok) {
-                throw new Error(`new-game request failed: ${response.status}`);
+                const payload = await response.json().catch(() => ({}));
+                throw new Error(payload.error ?? `new-game request failed: ${response.status}`);
             }
             const payload = await response.json();
             setState({
@@ -273,7 +277,7 @@ function App() {
             setIsBusy(false);
         }
     };
-    return (_jsxs("main", { className: "layout", children: [_jsxs("section", { className: "hero", children: [_jsx("p", { className: "eyebrow", children: "Game Master Dashboard" }), _jsx("h1", { children: state.game.title }), _jsxs("p", { children: ["Round ", state.game.roundNumber, " / ", state.game.totalRounds] }), _jsxs("p", { children: ["Current player: ", activePlayer?.name ?? "Unassigned"] }), _jsxs("p", { children: ["Turn phase: ", state.game.turn.phase] }), _jsxs("p", { children: ["Room rules: ", state.game.maxRoomRules] }), _jsxs("p", { children: ["Latest update: ", new Date(state.updatedAt).toLocaleString()] })] }), _jsxs("section", { className: "panel", children: [_jsx("h2", { children: "New game" }), _jsxs("label", { children: ["Title", _jsx("input", { value: title, onChange: (event) => setTitle(event.target.value) })] }), _jsxs("label", { children: ["Players", _jsx("input", { value: playersInput, onChange: (event) => setPlayersInput(event.target.value), placeholder: "Player 1, Player 2, Player 3" })] }), _jsxs("label", { children: ["Max room rules", _jsx("input", { type: "number", min: 0, step: 1, value: maxRoomRulesInput, onChange: (event) => setMaxRoomRulesInput(event.target.value) })] }), _jsx("div", { className: "row-actions", children: _jsx("button", { type: "button", onClick: handleNewGame, disabled: isBusy, children: "Start new game" }) })] }), _jsxs("section", { className: "panel", children: [_jsx("h2", { children: "Contestants" }), _jsx("div", { className: "player-grid", children: state.game.players.map((player) => (_jsxs("div", { className: `player-card ${activePlayer?.id === player.id ? "player-card--active" : ""}`, children: [_jsxs("div", { className: "player-card__header", children: [_jsxs("div", { children: [_jsx("p", { className: "player-card__name", children: player.name }), _jsxs("p", { className: "player-card__score", children: [player.score, " pts"] })] }), _jsxs("div", { className: "score-buttons", children: [_jsx("button", { type: "button", onClick: () => void handleScoreAdjust(player.id, -1), disabled: isBusy, children: "-1" }), _jsx("button", { type: "button", onClick: () => void handleScoreAdjust(player.id, 1), disabled: isBusy, children: "+1" })] })] }), _jsx("div", { className: "rule-list", children: player.activeRules.length > 0 ? (player.activeRules.map((rule) => (_jsxs("div", { className: "rule-pill rule-pill--actionable", children: [_jsx("span", { children: rule.label }), _jsxs("div", { className: "rule-actions", children: [_jsx("button", { type: "button", onClick: () => void handleRuleAction("delete", rule.id, { kind: "player", playerId: player.id }), disabled: isBusy, children: "Delete" }), _jsxs("select", { value: "duplicate", onChange: (event) => {
+    return (_jsxs("main", { className: "layout", children: [_jsxs("section", { className: "hero", children: [_jsx("p", { className: "eyebrow", children: "Game Master Dashboard" }), _jsx("h1", { children: state.game.title }), _jsxs("p", { children: ["Round ", state.game.roundNumber, " / ", state.game.totalRounds] }), _jsxs("p", { children: ["Current player: ", activePlayer?.name ?? "Unassigned"] }), _jsxs("p", { children: ["Turn phase: ", state.game.turn.phase] }), _jsxs("p", { children: ["Room rules: ", state.game.maxRoomRules] }), _jsxs("p", { children: ["Latest update: ", new Date(state.updatedAt).toLocaleString()] })] }), _jsxs("section", { className: "panel", children: [_jsx("h2", { children: "New game" }), _jsxs("label", { children: ["Title", _jsx("input", { value: title, onChange: (event) => setTitle(event.target.value) })] }), _jsxs("label", { children: ["Players", _jsx("input", { value: playersInput, onChange: (event) => setPlayersInput(event.target.value), placeholder: "Player 1, Player 2, Player 3" })] }), _jsxs("label", { children: ["Max room rules", _jsx("input", { type: "number", min: 0, step: 1, value: maxRoomRulesInput, onChange: (event) => setMaxRoomRulesInput(event.target.value) })] }), _jsxs("label", { children: ["Copies of each action", _jsx("input", { type: "number", min: 0, max: 100, step: 1, value: actionCopiesInput, onChange: (event) => setActionCopiesInput(event.target.value) })] }), _jsx("div", { className: "row-actions", children: _jsx("button", { type: "button", onClick: handleNewGame, disabled: isBusy, children: "Start new game" }) })] }), _jsxs("section", { className: "panel", children: [_jsx("h2", { children: "Contestants" }), _jsx("div", { className: "player-grid", children: state.game.players.map((player) => (_jsxs("div", { className: `player-card ${activePlayer?.id === player.id ? "player-card--active" : ""}`, children: [_jsxs("div", { className: "player-card__header", children: [_jsxs("div", { children: [_jsx("p", { className: "player-card__name", children: player.name }), _jsxs("p", { className: "player-card__score", children: [player.score, " pts"] })] }), _jsxs("div", { className: "score-buttons", children: [_jsx("button", { type: "button", onClick: () => void handleScoreAdjust(player.id, -1), disabled: isBusy, children: "-1" }), _jsx("button", { type: "button", onClick: () => void handleScoreAdjust(player.id, 1), disabled: isBusy, children: "+1" })] })] }), _jsx("div", { className: "rule-list", children: player.activeRules.length > 0 ? (player.activeRules.map((rule) => (_jsxs("div", { className: "rule-pill rule-pill--actionable", children: [_jsx("span", { children: rule.label }), _jsxs("div", { className: "rule-actions", children: [_jsx("button", { type: "button", onClick: () => void handleRuleAction("delete", rule.id, { kind: "player", playerId: player.id }), disabled: isBusy, children: "Delete" }), _jsxs("select", { value: "duplicate", onChange: (event) => {
                                                             const next = event.target.value;
                                                             if (next === "room") {
                                                                 void handleRuleAction("duplicate", rule.id, { kind: "player", playerId: player.id }, { kind: "room" });

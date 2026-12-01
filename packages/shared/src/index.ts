@@ -1,4 +1,4 @@
-export type WheelCategory = "question" | "challenge" | "rule" | "action";
+export type WheelCategory = "challenge" | "rule" | "action";
 
 export type GameStatus = "setup" | "in_progress" | "completed";
 
@@ -8,7 +8,9 @@ export type RuleScope = "player" | "room";
 
 export type ContentFileFormat = "markdown" | "toml" | "json" | "mixed";
 
-export type SelectionMode = "weighted_random" | "director_override" | "manual_pick";
+export type SelectionMode = "shuffled_deck" | "director_override" | "manual_pick" | "game_end";
+
+export type WheelResultCategory = WheelCategory | "end";
 
 export interface ContentPackRef {
   id: string;
@@ -38,12 +40,17 @@ export interface SelectedContentItem {
   notes: string | null;
 }
 
-export type StagedOutcomeCategory = "question" | "challenge" | "rule" | "action";
+export type StagedOutcomeCategory = WheelResultCategory;
 
 export interface StagedOutcome {
   category: StagedOutcomeCategory;
   item: SelectedContentItem;
   stagedAt: string;
+}
+
+export interface WheelDeckEntry {
+  category: WheelCategory;
+  item: SelectedContentItem;
 }
 
 export interface ActiveRule {
@@ -66,7 +73,7 @@ export interface PlayerState {
 
 export interface WheelSpinResult {
   id: string;
-  category: WheelCategory;
+  category: WheelResultCategory;
   publicLabel: string;
   selectedItem: SelectedContentItem | null;
   selectionMode: SelectionMode;
@@ -208,11 +215,12 @@ export interface GameState {
   title: string;
   status: GameStatus;
   roundNumber: number;
-  totalRounds: number;
   maxRoomRules: number;
   players: PlayerState[];
   turn: TurnState;
   stagedOutcome: StagedOutcome | null;
+  wheelDeck: WheelDeckEntry[] | null;
+  actionCopiesPerItem: number;
   unassignedRulePool: ActiveRule[];
   roomRulePool: ActiveRule[];
   contentPacks: ContentPackRef[];
@@ -228,7 +236,7 @@ export interface GameSnapshot {
 }
 
 export interface ClientGameState {
-  game: GameState;
+  game: Omit<GameState, "wheelDeck">;
   updatedAt: string;
 }
 
@@ -247,16 +255,16 @@ export interface LoadedContentPack extends ContentPackRef {
 
 export interface CreateGameFromSelectionOptions {
   title?: string;
-  totalRounds?: number;
   maxRoomRules?: number;
+  actionCopiesPerItem?: number;
   playerNames?: string[];
   packRefs?: ContentPackRef[];
 }
 
 export interface CreateInitialGameStateOptions {
   title?: string;
-  totalRounds?: number;
   maxRoomRules?: number;
+  actionCopiesPerItem?: number;
   playerNames?: string[];
   contentPacks?: ContentPackRef[];
   directorScript?: DirectorScriptRef | null;
@@ -278,13 +286,17 @@ export function createInitialGameState(
   }));
 
   const maxRoomRules = Math.max(0, Number(options.maxRoomRules ?? 0) || 0);
+  const rawActionCopiesPerItem = options.actionCopiesPerItem ?? 2;
+  const actionCopiesPerItem =
+    Number.isSafeInteger(rawActionCopiesPerItem) && rawActionCopiesPerItem >= 0
+      ? rawActionCopiesPerItem
+      : 2;
 
   return {
     id: "default-game",
     title: options.title ?? "Regelette",
     status: "setup",
     roundNumber: 1,
-    totalRounds: options.totalRounds ?? 15,
     maxRoomRules,
     players,
     turn: {
@@ -293,6 +305,8 @@ export function createInitialGameState(
       phase: "waiting_for_spin",
     },
     stagedOutcome: null,
+    wheelDeck: null,
+    actionCopiesPerItem,
     unassignedRulePool: [],
     roomRulePool: [],
     contentPacks: options.contentPacks ?? [],
@@ -369,7 +383,10 @@ export function undoGameSnapshot(
 
     nextSnapshot = {
       ...nextSnapshot,
-      game: structuredClone(lastOperation.previousState),
+      game: {
+        ...structuredClone(lastOperation.previousState),
+        wheelDeck: nextSnapshot.game.wheelDeck,
+      },
       updatedAt: new Date().toISOString(),
       undoStack: nextSnapshot.undoStack.slice(0, -1),
     };
@@ -503,12 +520,59 @@ export function createGameFromSelection(
 
   return createInitialGameState({
     title: options.title ?? "Regelette",
-    totalRounds: options.totalRounds ?? 15,
     maxRoomRules: options.maxRoomRules ?? 0,
+    actionCopiesPerItem: options.actionCopiesPerItem ?? 2,
     playerNames,
     contentPacks: options.packRefs ?? [],
     directorScript: null,
   });
+}
+
+export function createWheelDeck(
+  game: GameState,
+  contentPacks: LoadedContentPack[],
+): WheelDeckEntry[] {
+  const actionCopiesPerItem =
+    Number.isSafeInteger(game.actionCopiesPerItem) && game.actionCopiesPerItem >= 0
+      ? game.actionCopiesPerItem
+      : 2;
+  const selectedPacks = game.contentPacks.length > 0
+    ? contentPacks.filter((pack) => game.contentPacks.some((ref) => ref.id === pack.id))
+    : contentPacks;
+  const entries = selectedPacks.flatMap((pack) =>
+    pack.items.flatMap((item) => {
+      if (item.category === "action") {
+        return Array.from({ length: actionCopiesPerItem }, () => ({
+          category: item.category,
+          item: {
+            ref: { packId: pack.id, itemId: item.id },
+            title: item.title,
+            prompt: item.prompt,
+            answer: item.answer,
+            notes: item.notes,
+          },
+        }));
+      }
+
+      return [{
+        category: item.category,
+        item: {
+          ref: { packId: pack.id, itemId: item.id },
+          title: item.title,
+          prompt: item.prompt,
+          answer: item.answer,
+          notes: item.notes,
+        },
+      }];
+    }),
+  );
+
+  for (let index = entries.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [entries[index], entries[swapIndex]] = [entries[swapIndex], entries[index]];
+  }
+
+  return entries;
 }
 
 function parseMarkdownContentPack(content: string, source: string): LoadedContentPack {
@@ -545,27 +609,37 @@ function parseMarkdownContentPack(content: string, source: string): LoadedConten
     activeKey = null;
   }
 
-  const rawCategories = metadata.get("categories") ?? ["question"];
+  const rawCategories = metadata.get("categories") ?? ["challenge"];
   const categories = rawCategories
     .flatMap((entry) => entry.split(/\s*,\s*/))
     .map((entry) => entry.replace(/^["'\[]|["'\]]$/g, "").trim())
     .filter(Boolean) as WheelCategory[];
 
-  const normalizedCategories = (categories.length > 0 ? categories : ["question"]).map((category) =>
+  const normalizedCategories = (categories.length > 0 ? categories : ["challenge"]).map((category) =>
     category === "modifier" ? "action" : category,
   );
-  const validCategories: WheelCategory[] = ["question", "challenge", "rule", "action"];
+  const validCategories: WheelCategory[] = ["challenge", "rule", "action"];
   const uniqueCategories =
     normalizedCategories.filter(
       (category): category is WheelCategory => validCategories.includes(category as WheelCategory),
     );
   const items: ContentPackItem[] = [];
+  const itemCounts: Record<WheelCategory, number> = {
+    challenge: 0,
+    rule: 0,
+    action: 0,
+  };
+  const itemIds = new Set<string>();
   const sectionPattern = /^##\s+([a-zA-Z_-]+)\s*$/gm;
   const matches = [...body.matchAll(sectionPattern)];
 
   for (let index = 0; index < matches.length; index += 1) {
     const match = matches[index];
     const category = match[1].trim().toLowerCase() as WheelCategory;
+    if (!validCategories.includes(category)) {
+      continue;
+    }
+
     const sectionStart = match.index ?? 0;
     const sectionEnd = matches[index + 1]?.index ?? body.length;
     const sectionBody = body.slice(sectionStart, sectionEnd).split(/\r?\n/);
@@ -590,8 +664,17 @@ function parseMarkdownContentPack(content: string, source: string): LoadedConten
           });
         }
 
+        const heading = trimmed.slice(4).trim();
+        let itemId = heading;
+        if (heading === category) {
+          do {
+            itemCounts[category] += 1;
+            itemId = `${category}-${itemCounts[category]}`;
+          } while (itemIds.has(itemId));
+        }
+        itemIds.add(itemId);
         currentItem = {
-          id: trimmed.slice(4).trim(),
+          id: itemId,
         };
         continue;
       }
@@ -839,6 +922,10 @@ export function applyOperation(
     }
 
     case "turn.advance": {
+      if (state.status === "completed") {
+        return failMutation(state, "The game is complete.");
+      }
+
       if (state.stagedOutcome && state.stagedOutcome.category === "rule") {
         return failMutation(state, "Resolve the pending rule before advancing the turn.");
       }
@@ -859,12 +946,11 @@ export function applyOperation(
       const nextRoundNumber =
         nextIndex === 0 ? Math.max(state.roundNumber, state.turn.turnNumber + 1) : state.roundNumber;
       const nextTurnNumber = nextIndex === 0 ? nextRoundNumber : sameRoundTurnNumber;
-      const completed = nextRoundNumber > state.totalRounds;
 
       return successMutation(
         {
           ...state,
-          status: completed ? "completed" : state.status === "setup" ? "in_progress" : state.status,
+          status: state.status === "setup" ? "in_progress" : state.status,
           roundNumber: nextRoundNumber,
           stagedOutcome: null,
           turn: {
@@ -944,10 +1030,10 @@ export function applyCommand(
             type: "wheel.result",
             result: {
               id: `spin-${Date.now()}`,
-              category: "question",
-              publicLabel: "Question",
+              category: "challenge",
+              publicLabel: "Challenge",
               selectedItem: null,
-              selectionMode: "weighted_random",
+              selectionMode: "shuffled_deck",
               broadcastAt: new Date().toISOString(),
             },
           },

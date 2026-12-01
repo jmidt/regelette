@@ -54,26 +54,28 @@ function App() {
       <section className="panel panel--hero">
         <p className="eyebrow">TV Display</p>
         <h1>{state.game.title}</h1>
-        <p className="status">
-          Round {state.game.roundNumber} / {state.game.totalRounds}
-        </p>
         <p className="meta">
           Current player: {activePlayer?.name ?? "Unassigned"}
         </p>
         <p className="meta">Phase: {state.game.turn.phase}</p>
-        <p className="meta">Status: {state.game.status}</p>
       </section>
 
       <section className="panel panel--prompt">
         <h2>Current result</h2>
         {currentWheelResult ? (
           <>
-            <p className="prompt-tag">{currentWheelResult.category}</p>
-            <p className="prompt-title">{currentWheelResult.title}</p>
-            <p className="prompt-copy">{currentWheelResult.prompt}</p>
-            {currentWheelResult.answer ? (
-              <p className="prompt-answer">Answer: {currentWheelResult.answer}</p>
-            ) : null}
+            {currentWheelResult.category === "end" ? (
+              <p className="prompt-title">The End</p>
+            ) : (
+              <>
+                <p className="prompt-tag">{currentWheelResult.category}</p>
+                <p className="prompt-title">{currentWheelResult.title}</p>
+                <p className="prompt-copy">{currentWheelResult.prompt}</p>
+                {currentWheelResult.answer ? (
+                  <p className="prompt-answer">Answer: {currentWheelResult.answer}</p>
+                ) : null}
+              </>
+            )}
           </>
         ) : (
           <p className="empty-state">No current result. Waiting for the next spin.</p>

@@ -4,180 +4,191 @@ label: Christmas Party Pack
 source: content/packs/christmas-party-pack.md
 format: markdown
 categories:
-  - question
   - challenge
   - rule
   - action
 ---
 
-## question
-
-### q-1
-title: Capital of France
-prompt: Name the capital city of France.
-answer: Paris
-notes: A classic warm-up prompt.
-
-### q-2
-title: First moon landing
-guest prompt: Which country landed astronauts on the moon first?
-answer: United States
-notes: Good for a broad knowledge round.
-
 ## challenge
 
-### c-1
+### challenge
 title: Recitér Danmarks Nationalsang
 guest prompt: Recitér nationalsangen. Talende, ikke syngende.
 
-### c-2
+### challenge
 title: Nævn 10 oste
 guest prompt: Tidsgrænse: 1 minut
 
-### c-3
+### challenge
 title: Nævn 10 røde madvarer
 guest prompt: Tidsgrænse: 1 minut
 
-### c-4
+### challenge
 title: Fortæl om dit ønske-"livet efter døden"
 guest prompt: null
 
-### c-5
+### challenge
 title: Forsvar en konspirationsteori
 guest prompt: null
 
-### c-6
+### challenge
 title: Nævn 4 Shakespeare-stykker
 guest prompt: Tidsgrænse 30 sekunder.
 
-### c-7
+### challenge
 title: Giv konstruktiv kritik på dette spil
 guest prompt: null
 
-### c-8
+### challenge
 title: Forklar udbud og efterspørgsel
+guest prompt: null
+
+### challenge
+title: Opfind en ny højtid som vi mangler og forklar hvordan vi bør fejre den
+guest prompt: null
+
+### challenge
+title: Fortæl om hvornår du var tættest på at blive fyret
+guest prompt: null
+
+### challenge
+title: Forklar hvordan en lyspære virker
+guest prompt: null
+
+### challenge
+title: Fortæl om din yndlings-sandwich
+guest prompt: null
+
+### challenge
+title: Forklar offside-reglen i fodbold
+guest prompt: null
+
+### challenge
+title: Recitér alle årets måneder baglæns
 guest prompt: null
 
 ## rule
 
-### r-1
+### rule
 title: Ingen bandeord
 prompt: Spilleren må ikke sige nogen bandeord på noget tidspunkt
 
-### r-2
+### rule
 title: Kun spørgsmål
 prompt: Spilleren må kun tale i spørgsmål
 
-### r-3
+### rule
 title: Finger-pistol til taler
 prompt: Send finger-pistoler når nogen begynder at tale
 
-### r-4
+### rule
 title: Ingen fyldord
 prompt: Du må ikke sige fyldord som 'øh', 'uhm'
 
-### r-5
+### rule
 title: West Side Story fingerknips
 prompt: Du må ikke tale uden at lave fingerknips, "West Side Story"-style
 
-### r-6
+### rule
 title: Høflig
 prompt: Du skal tale meget høfligt til alle involverede.
 
-### r-7
+### rule
 title: Stor energi til sidst
 prompt: Alle sætninger skal afsluttes med STOR ENERGI. Det kan godt være et separat udråb.
 
-### r-8
+### rule
 title: Jazz Hands
 prompt: Du må ikke tale uden at lave Jazz Hands
 
-### r-9
+### rule
 title: Syngende
 prompt: Al tale skal være syngende
 
-### r-10
+### rule
 title: Uhøflig
 prompt: Du skal tale meget uhøfligt til alle involverede
 
-### r-11
+### rule
 title: Hvad så dér, sømand
 prompt: Alle sætninger skal indledes med "Hvad så dér, sømand!?"
 
-### r-11
+### rule
 title: Kald alle for "mester"
 prompt: Du skal kalde alle involverede for "mester".
 
-### r-12
+### rule
 title: High-five dig selv ved point
 prompt: Når du modtager point af nogen årsag, skal du high-five dig selv.
 
-### r-13
+### rule
 title: Afslut sætning med berømt navn
 prompt: Alle dine sætninger skal afsluttes med en berømtheds fulde navn.
 
-### r-14
+### rule
 title: Med accent
 prompt: Du må kun tale i en genkendelig accent (sønderjysk, bornholmsk, amerikaner-expat, osv.)
 
-### r-15
+### rule
 title: Frossen når du ikke taler
 prompt: Når du ikke taler skal du stå helt stille.
 
-### r-16
+### rule
 title: Kun Dansk
 prompt: Du må kun tale genkendeligt dansk, ingen engelske gloser. Låneord er okay.
 
-### r-17
+### rule
 title: Fuck-finger til taler
 prompt: Send fuck-fingre når nogen begynder at tale
 
-### r-18
+### rule
 title: Elsker når hjulet spinner
 prompt: Du ELSKER når hjulet spinner, uanset hvem der spinner det, og du er nødt til at juble. 
 
-### r-19
+### rule
 title: En god ven
 prompt: Du skal altid forsøge at muntre folk op når de mister point.
 
-### r-19
+### rule
 title: Som en entusiastisk LLM
 prompt: Når du taler skal du inkludere typiske taleformer som f.eks. ChatGPT ofte bruger.
 
+### rule
+title: Ingen fornavne
+prompt: Du må ikke nævne fornavnet på nogen af de medvirkende
 
------ Uncertain...
+### rule
+title: Kun i rim
+prompt: Alt du siger skal rime
 
-### r-18
-title: Som en punchline
-prompt: Alt du siger skal lyde som punchlinen til en joke.
+### rule
+title: Opretholder en intimsfære
+prompt: Du må opretholde en intimsfære, og undgå at andre spillere kommer for tæt på.
 
-### r-18
-title: Som om du hele tiden bliver afbrudt
-prompt: Når du taler skal det lyde som om en uset person hele tiden bliver ved med at afbryde dig, og du må hæve stemmen og gentage dig selv.
 
 
 ## action
 
-### m-1
+### action
 title: Slet
 prompt: Fjern én af dine aktive regler
 
-### m-2
+### action
 title: Byt
 prompt: Byt to aktive regler
 
-### m-3
+### action
 title: Giv
 prompt: Giv en af dine aktive regler til en anden spiller
 
-### m-4
+### action
 title: Forfremmelse
 prompt: Forfrem én af dine aktive regler til at gælde for alle spillere
 
-### m-5
+### action
 title: Cyklus
 prompt: Alle spillere giver én af deres aktive regler videre til den følgende spiller.
 
-### m-5
+### action
 title: Body swap
 prompt: Vælg en spiller at bytte alle aktive regler med

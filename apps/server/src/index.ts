@@ -5,6 +5,7 @@ import { Server } from "socket.io";
 import {
   applyOperation,
   createGameFromSelection,
+  createWheelDeck,
   loadAvailableContentPacks,
   recordAppliedOperation,
   type ClientGameState,
@@ -41,19 +42,37 @@ const io = new Server(httpServer, {
 const store = createGameStore();
 const packDirectory = fileURLToPath(new URL("../../../content/packs", import.meta.url));
 const availableContentPacks = await loadAvailableContentPacks(packDirectory);
+const restoredSnapshot = store.loadLatestGame();
 
-let state = store.loadLatestGame() ?? {
+const initialGame = createGameFromSelection({
+  title: "Regelette",
+  playerNames: ["Player 1", "Player 2", "Player 3"],
+  maxRoomRules: 0,
+  packRefs: availableContentPacks,
+});
+let state = restoredSnapshot ?? {
   ...createDefaultSnapshot(),
-  game: createGameFromSelection({
-    title: "Regelette",
-    playerNames: ["Player 1", "Player 2", "Player 3"],
-    totalRounds: 15,
-    maxRoomRules: 0,
-    packRefs: availableContentPacks,
-  }),
+  game: {
+    ...initialGame,
+    wheelDeck: createWheelDeck(initialGame, availableContentPacks),
+  },
 };
 
-if (!store.loadLatestGame()) {
+if (
+  restoredSnapshot
+  && state.game.status === "completed"
+  && state.game.stagedOutcome?.category !== "end"
+) {
+  state = {
+    ...state,
+    game: { ...state.game, status: "in_progress" },
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+if (!restoredSnapshot) {
+  store.saveGameSnapshot(state);
+} else if (state !== restoredSnapshot) {
   store.saveGameSnapshot(state);
 }
 
@@ -105,16 +124,27 @@ app.post("/api/games/new", (request, response) => {
   const maxRoomRules = Number.isFinite(Number(body.maxRoomRules))
     ? Math.max(0, Number(body.maxRoomRules))
     : 0;
+  const actionCopiesPerItem = body.actionCopiesPerItem === undefined
+    ? 2
+    : Number(body.actionCopiesPerItem);
+  if (!Number.isSafeInteger(actionCopiesPerItem) || actionCopiesPerItem < 0 || actionCopiesPerItem > 100) {
+    response.status(400).json({ error: "actionCopiesPerItem must be an integer between 0 and 100" });
+    return;
+  }
 
+  const game = createGameFromSelection({
+    title: typeof body.title === "string" && body.title.trim() ? body.title.trim() : "Regelette",
+    maxRoomRules,
+    actionCopiesPerItem,
+    playerNames: playerNames.length > 0 ? playerNames : ["Player 1", "Player 2", "Player 3"],
+    packRefs: selectedPacks,
+  });
   state = {
     ...state,
-    game: createGameFromSelection({
-      title: typeof body.title === "string" && body.title.trim() ? body.title.trim() : "Regelette",
-      totalRounds: Number(body.totalRounds ?? 15),
-      maxRoomRules,
-      playerNames: playerNames.length > 0 ? playerNames : ["Player 1", "Player 2", "Player 3"],
-      packRefs: selectedPacks,
-    }),
+    game: {
+      ...game,
+      wheelDeck: createWheelDeck(game, availableContentPacks),
+    },
     updatedAt: new Date().toISOString(),
     operationLog: [],
     undoStack: [],
@@ -132,7 +162,19 @@ app.post("/api/games/new", (request, response) => {
 });
 
 app.post("/api/games/spin", async (_request, response) => {
-  state = spinCurrentWheel(state, availableContentPacks);
+  const nextState = spinCurrentWheel(state, availableContentPacks);
+  if (!nextState) {
+    response.status(409).json({
+      error: state.game.status === "completed"
+        ? "The game is complete."
+        : state.game.turn.phase !== "waiting_for_spin"
+          ? "The current turn is not ready to spin."
+        : "No eligible wheel items remain for this turn.",
+    });
+    return;
+  }
+
+  state = nextState;
   store.saveGameSnapshot(state);
   const payload = toClientState(state);
   io.emit("game:state", payload);
@@ -459,8 +501,9 @@ function toPackRef(pack: { id: string; label: string; source: string; format: st
 }
 
 function toClientState(snapshot: GameSnapshot): ClientGameState {
+  const { wheelDeck: _wheelDeck, ...game } = snapshot.game;
   return {
-    game: snapshot.game,
+    game,
     updatedAt: snapshot.updatedAt,
   };
 }

@@ -60,3 +60,26 @@ Room-wide rules are now created and configured from the new-game flow instead of
 - Host-machine setup guidance for a real room deployment
 - Timing and adjudication model for challenge resolution and off-turn rule breaks
 - Whether to add a dedicated “load old game” restore UI once the save/resume flow becomes a first-class feature
+
+## 2026-11-26
+
+### Completed
+
+- Updated the wheel to use challenge, rule, and action categories
+- Replaced independent weighted category/item picks with a shuffled per-game deck
+- Added a configurable action-copy count, defaulting to two copies per action item
+- Persisted the remaining deck in the game snapshot and return a clear conflict when it is exhausted
+- Updated the demo pack and Christmas pack to the three-category structure and fixed duplicate Christmas pack item IDs
+- Replaced numbered content item headings with generic category headings; the loader now assigns unique internal IDs
+
+### Design Note
+
+The deck ensures challenges and rules are drawn once per game and actions are repeated only by the configured copy count. At this point no restrictions based on active rules were enforced.
+
+## 2026-12-01
+
+### Completed
+
+- Prevented players without personal active rules from drawing actions; skipped action entries remain available in the deck for later turns
+- Replaced the fixed-round end condition with a “The End” result on the spin after the deck is exhausted
+- Kept round/deck progress hidden from the TV while showing completion to the GM

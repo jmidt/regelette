@@ -28,6 +28,7 @@ function App() {
     initialState.game.players.map((player) => player.name).join(", "),
   );
   const [maxRoomRulesInput, setMaxRoomRulesInput] = React.useState("0");
+  const [actionCopiesInput, setActionCopiesInput] = React.useState("2");
   const [isBusy, setIsBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -140,7 +141,8 @@ function App() {
       });
 
       if (!response.ok) {
-        throw new Error(`spin request failed: ${response.status}`);
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.error ?? `spin request failed: ${response.status}`);
       }
 
       const payload = await response.json();
@@ -302,13 +304,14 @@ function App() {
         body: JSON.stringify({
           title: title.trim() || "Regelette",
           playerNames: playerNames.length > 0 ? playerNames : ["Player 1", "Player 2", "Player 3"],
-          totalRounds: 15,
           maxRoomRules,
+          actionCopiesPerItem: Math.max(0, Math.floor(Number(actionCopiesInput) || 0)),
         }),
       });
 
       if (!response.ok) {
-        throw new Error(`new-game request failed: ${response.status}`);
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.error ?? `new-game request failed: ${response.status}`);
       }
 
       const payload = await response.json();
@@ -330,9 +333,8 @@ function App() {
       <section className="hero">
         <p className="eyebrow">Game Master Dashboard</p>
         <h1>{state.game.title}</h1>
-        <p>
-          Round {state.game.roundNumber} / {state.game.totalRounds}
-        </p>
+        <p>Round {state.game.roundNumber}</p>
+        <p>Game status: {state.game.status}</p>
         <p>Current player: {activePlayer?.name ?? "Unassigned"}</p>
         <p>Turn phase: {state.game.turn.phase}</p>
         <p>Room rules: {state.game.maxRoomRules}</p>
@@ -361,6 +363,17 @@ function App() {
             step={1}
             value={maxRoomRulesInput}
             onChange={(event) => setMaxRoomRulesInput(event.target.value)}
+          />
+        </label>
+        <label>
+          Copies of each action
+          <input
+            type="number"
+            min={0}
+            max={100}
+            step={1}
+            value={actionCopiesInput}
+            onChange={(event) => setActionCopiesInput(event.target.value)}
           />
         </label>
         <div className="row-actions">
@@ -507,12 +520,18 @@ function App() {
         <h2>Current result</h2>
         {currentWheelResult ? (
           <>
-            <p className="outcome-label">{currentWheelResult.category}</p>
-            <p className="outcome-title">{currentWheelResult.title}</p>
-            <p>{currentWheelResult.prompt}</p>
-            {currentWheelResult.answer ? (
-              <p className="outcome-answer">Answer: {currentWheelResult.answer}</p>
-            ) : null}
+            {currentWheelResult.category === "end" ? (
+              <p className="outcome-title">The End</p>
+            ) : (
+              <>
+                <p className="outcome-label">{currentWheelResult.category}</p>
+                <p className="outcome-title">{currentWheelResult.title}</p>
+                <p>{currentWheelResult.prompt}</p>
+                {currentWheelResult.answer ? (
+                  <p className="outcome-answer">Answer: {currentWheelResult.answer}</p>
+                ) : null}
+              </>
+            )}
 
             {canAssignStagedRule ? (
               <div className="result-actions">
@@ -544,13 +563,13 @@ function App() {
           <button type="button" onClick={handleUndo} disabled={isBusy}>
             Undo
           </button>
-          <button type="button" onClick={handleSpin} disabled={isBusy || state.game.turn.phase !== "waiting_for_spin"}>
+          <button type="button" onClick={handleSpin} disabled={isBusy || state.game.status === "completed" || state.game.turn.phase !== "waiting_for_spin"}>
             {isBusy ? "Working..." : "Spin the wheel"}
           </button>
           <button
             type="button"
             onClick={() => void handleAdvanceTurn()}
-            disabled={isBusy || state.game.turn.phase !== "after_spin" || hasPendingRule}
+            disabled={isBusy || state.game.status === "completed" || state.game.turn.phase !== "after_spin" || hasPendingRule}
           >
             Advance turn
           </button>

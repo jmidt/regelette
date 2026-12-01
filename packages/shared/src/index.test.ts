@@ -32,9 +32,10 @@ test("score.adjust updates a player score", () => {
 });
 
 test("turn.advance wraps to next round and next player", () => {
-  const state = createInitialGameState({ playerNames: ["A", "B"], totalRounds: 3 });
+  const state = createInitialGameState({ playerNames: ["A", "B"] });
   const withTurn = {
     ...state,
+    status: "in_progress" as const,
     turn: {
       ...state.turn,
       currentPlayerId: "p2",
@@ -52,12 +53,25 @@ test("turn.advance wraps to next round and next player", () => {
   assert.equal(result.state.turn.currentPlayerId, "p1");
   assert.equal(result.state.roundNumber, 3);
   assert.equal(result.state.turn.phase, "waiting_for_spin");
+  assert.equal(result.state.status, "in_progress");
+});
+
+test("turn.advance is rejected after the game-end result", () => {
+  const state = {
+    ...createInitialGameState({ playerNames: ["A", "B"] }),
+    status: "completed" as const,
+  };
+
+  const result = applyOperation(state, { type: "turn.advance" });
+  assert.equal(result.ok, false);
+  if (result.ok) throw new Error("expected completed game to reject turn advance");
+  assert.match(result.reason, /game is complete/i);
 });
 
 test("stagedOutcome.set and clear work as an atomic then clearable state", () => {
   const state = createInitialGameState({ playerNames: ["A"] });
   const outcome: StagedOutcome = {
-    category: "question",
+    category: "challenge",
     item: {
       ref: { packId: "pack-1", itemId: "q-1" },
       title: "Capital of France",
@@ -86,11 +100,11 @@ test("stagedOutcome.set and clear work as an atomic then clearable state", () =>
 });
 
 test("turn.advance clears any staged wheel outcome before the next player begins", () => {
-  const state = createInitialGameState({ playerNames: ["A", "B"], totalRounds: 3 });
+  const state = createInitialGameState({ playerNames: ["A", "B"] });
   const stagedState = {
     ...state,
     stagedOutcome: {
-      category: "question" as const,
+      category: "challenge" as const,
       stagedAt: "2026-10-19T00:00:00.000Z",
       item: {
         ref: { packId: "pack-1", itemId: "q-1" },
@@ -117,7 +131,7 @@ test("turn.advance clears any staged wheel outcome before the next player begins
 });
 
 test("turn.advance refuses to move on while a pending rule is still in the result box", () => {
-  const state = createInitialGameState({ playerNames: ["A", "B"], totalRounds: 3 });
+  const state = createInitialGameState({ playerNames: ["A", "B"] });
   const stagedRuleState = {
     ...state,
     stagedOutcome: {
@@ -146,7 +160,7 @@ test("turn.advance refuses to move on while a pending rule is still in the resul
 });
 
 test("turn.advance allows an action result to clear without blocking the next player", () => {
-  const state = createInitialGameState({ playerNames: ["A", "B"], totalRounds: 3 });
+  const state = createInitialGameState({ playerNames: ["A", "B"] });
   const stagedActionState = {
     ...state,
     stagedOutcome: {
@@ -174,7 +188,7 @@ test("turn.advance allows an action result to clear without blocking the next pl
 });
 
 test("stagedOutcome.assignRule moves a rule result to the chosen player or room", () => {
-  const state = createInitialGameState({ playerNames: ["A", "B"], totalRounds: 3 });
+  const state = createInitialGameState({ playerNames: ["A", "B"] });
   const stagedRuleState = {
     ...state,
     stagedOutcome: {
@@ -210,7 +224,7 @@ test("stagedOutcome.assignRule moves a rule result to the chosen player or room"
 });
 
 test("applyCommand maps score.increment and turn.advance into durable mutations", () => {
-  const state = createInitialGameState({ playerNames: ["A", "B"], totalRounds: 2 });
+  const state = createInitialGameState({ playerNames: ["A", "B"] });
   const afterSpin = {
     ...state,
     turn: {
@@ -238,22 +252,31 @@ test("loadMarkdownContentPack reads a simple markdown pack into catalog entries"
   );
 
   assert.equal(pack.id, "demo-party-pack");
-  assert.equal(pack.categories.includes("question"), true);
+  assert.equal(pack.categories.includes("challenge"), true);
   assert.equal(pack.items.length >= 2, true);
   assert.equal(pack.items[0]?.title.length > 0, true);
+});
+
+test("Christmas pack has only the three wheel categories and unique item IDs", async () => {
+  const pack = await loadMarkdownContentPack(
+    new URL("../../../content/packs/christmas-party-pack.md", import.meta.url),
+  );
+
+  assert.deepEqual(pack.categories, ["challenge", "rule", "action"]);
+  assert.equal(new Set(pack.items.map((item) => item.id)).size, pack.items.length);
+  assert.equal(pack.items.every((item) => item.id.startsWith(`${item.category}-`)), true);
 });
 
 test("createGameFromSelection builds a game state from player names and pack refs", () => {
   const state = createGameFromSelection({
     title: "Demo Night",
     playerNames: ["Ada", "Lin"],
-    totalRounds: 12,
     packRefs: [{
       id: "demo-party-pack",
       label: "Demo Party Pack",
       source: "content/packs/demo-party-pack.md",
       format: "markdown",
-      categories: ["question", "challenge", "rule", "action"],
+      categories: ["challenge", "rule", "action"],
     }],
   });
 
@@ -266,7 +289,6 @@ test("createGameFromSelection builds a game state from player names and pack ref
 test("rule.duplicate can copy a rule into a different destination box", () => {
   const state = createInitialGameState({
     playerNames: ["Ada", "Lin"],
-    totalRounds: 2,
     maxRoomRules: 5,
   });
   const sourceRule: ActiveRule = {
@@ -316,7 +338,6 @@ test("rule.duplicate can copy a rule into a different destination box", () => {
 test("room rule pool respects maxRoomRules and FIFO eviction", () => {
   const state = createInitialGameState({
     playerNames: ["Ada", "Lin"],
-    totalRounds: 2,
     maxRoomRules: 2,
   });
 
@@ -388,7 +409,7 @@ test("room rule pool respects maxRoomRules and FIFO eviction", () => {
 });
 
 test("undoGameSnapshot rewinds a game through recorded prior states", () => {
-  const baseState = createInitialGameState({ playerNames: ["A", "B"], totalRounds: 2 });
+  const baseState = createInitialGameState({ playerNames: ["A", "B"] });
 
   const scoreResult = applyOperation(baseState, {
     type: "score.adjust",
@@ -417,6 +438,10 @@ test("undoGameSnapshot rewinds a game through recorded prior states", () => {
   if (!turnResult.ok) throw new Error("expected turn advance to succeed");
 
   snapshot = recordAppliedOperation(snapshot, { type: "turn.advance" }, turnResult);
+  snapshot.game = {
+    ...snapshot.game,
+    wheelDeck: [],
+  };
 
   const undoResult = undoGameSnapshot(snapshot, 1);
   assert.equal(undoResult.ok, true);
@@ -424,6 +449,7 @@ test("undoGameSnapshot rewinds a game through recorded prior states", () => {
 
   assert.equal(undoResult.snapshot.game.players[0]?.score, 5);
   assert.equal(undoResult.snapshot.game.turn.currentPlayerId, "p1");
+  assert.deepEqual(undoResult.snapshot.game.wheelDeck, []);
 
   const secondUndo = undoGameSnapshot(snapshot, 2);
   assert.equal(secondUndo.ok, true);
@@ -431,6 +457,7 @@ test("undoGameSnapshot rewinds a game through recorded prior states", () => {
 
   assert.equal(secondUndo.snapshot.game.players[0]?.score, 0);
   assert.equal(secondUndo.snapshot.game.turn.currentPlayerId, "p1");
+  assert.deepEqual(secondUndo.snapshot.game.wheelDeck, []);
 });
 
 const knownOps: GameOperation[] = [];

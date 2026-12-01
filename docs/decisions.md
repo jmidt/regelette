@@ -27,10 +27,9 @@
 ### Gameplay Direction
 
 - Use a turn-based structure where the active contestant spins the wheel
-- Use four wheel categories: question, challenge, rule, and action
-- Treat wheel results as category selection followed by item selection from the relevant repository
-- Reveal only the category publicly at first while the GM sees the specific item and answer details
-- Keep scoring round-based with the winner determined by highest score after fixed full-table rounds
+- Use three wheel categories: challenge, rule, and action
+- Reveal only the category publicly at first while the GM sees the selected item
+- Determine the winner by highest score when the final “The End” result is shown
 - Increase point value based on the number of active rules affecting a contestant
 - Keep rule enforcement and point allocation under GM control rather than hard-coding adjudication into the engine
 - Support room-wide rules and rule allocation beyond the active contestant
@@ -41,22 +40,22 @@
 
 - Support category weighting to shape pacing across the game
 - Allow complete override of random outcomes when the GM needs a scripted result
-- Keep director behavior flexible enough to enforce beats such as early-question rounds or delayed action introduction
+- Keep director behavior flexible enough to shape pacing and delay actions
 - Load director behavior from a predetermined file before a game starts
 
 ### Content Authoring Direction
 
-- Keep question, challenge, rule, and action repositories in simple human-editable files
+- Keep challenge, rule, and action repositories in simple human-editable files
 - Prefer lightweight text formats such as Markdown or TOML over hard-coded content
 
 ### Shared State Direction
 
 - Keep player order directly in the shared state and track the active player explicitly
 - Represent assigned rules as concrete active-rule instances so duplicates and split rules can coexist
-- Keep a single staging slot for the latest unresolved question or challenge result
+- Keep a single staging slot for the latest wheel result result
 - Keep separate rule pools for unassigned rules and room-wide rules
 - Store loaded content-pack references and an optional loaded director reference in the game state
-- Keep wheel results out of the persisted game state and treat them as operation or event data instead
+- Keep transient wheel visualization out of durable state; persist the remaining deck and broadcast each draw as an event
 - Track reversible applied operations in serializable history structures so undo remains possible
 
 ### Command And Event Direction
@@ -102,3 +101,24 @@
 
 - Use `npm` workspaces for now because `pnpm` is not installed in the current environment
 - Revisit `pnpm` later only if workspace performance or ergonomics justify the switch
+
+## 2026-11-26
+
+### Wheel Deck
+
+- Start each game with a shuffled deck containing one copy of each challenge and rule and a configurable number of copies of each action; default to two
+- Persist the remaining deck in the game snapshot so draws do not repeat after a restart
+- Do not send the remaining deck to browser clients; it contains unrevealed content
+- Keep deck consumption when undoing other game operations; undo must not put a drawn item back
+- Draw uniformly from the remaining deck; category weighting follows naturally from the number of entries
+- Do not let a player draw an action until they have at least one personally assigned active rule
+- Keep skipped actions in the shuffled deck so another eligible player can draw them later
+- Do not count room-wide rules as the player's personal rules for this eligibility check
+
+## 2026-12-01
+
+### Game End
+
+- Remove the fixed-round limit; the content deck determines the game's length
+- After the deck is exhausted, show “The End” on the next spin and complete the game
+- Keep round and deck progress off the TV; show completion only in the GM dashboard

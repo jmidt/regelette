@@ -4,12 +4,12 @@ import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 
 import {
+  createWheelDeck,
   createGameFromSelection,
   type GameEvent,
   type GameSnapshot,
   type GameState,
   type LoadedContentPack,
-  type WheelCategory,
   type WheelResultEvent,
   type WheelSpinResult,
 } from "@regelette/shared";
@@ -73,7 +73,6 @@ export function createDefaultSnapshot(): GameSnapshot {
     game: createGameFromSelection({
       title: "Regelette",
       playerNames: ["Player 1", "Player 2", "Player 3"],
-      totalRounds: 15,
       maxRoomRules: 0,
       packRefs: [],
     }),
@@ -87,88 +86,90 @@ export function createDefaultSnapshot(): GameSnapshot {
 export function spinCurrentWheel(
   snapshot: GameSnapshot,
   contentPacks: LoadedContentPack[] = [],
-): GameSnapshot {
-  const selectedPackRefs = snapshot.game.contentPacks.length > 0
-    ? snapshot.game.contentPacks
-    : [];
-
-  const packPool = selectedPackRefs.length > 0
-    ? contentPacks.filter((pack) => selectedPackRefs.some((ref) => ref.id === pack.id))
-    : contentPacks;
-
-  const categoryOrder: WheelCategory[] = ["question", "challenge", "rule", "action"];
-  const categoryWeights: Array<{ category: WheelCategory; weight: number }> = categoryOrder
-    .map((category) => ({
-      category,
-      weight: packPool.reduce(
-        (total, pack) => total + pack.items.filter((item) => item.category === category).length,
-        0,
-      ),
-    }))
-    .filter((entry) => entry.weight > 0);
-
-  const totalWeight = categoryWeights.reduce((total, entry) => total + entry.weight, 0);
-  const roll = totalWeight === 0 ? 0 : Math.random() * totalWeight;
-
-  let weightedIndex = 0;
-  let selectedCategory: WheelCategory = "question";
-
-  for (const entry of categoryWeights) {
-    weightedIndex += entry.weight;
-    if (roll <= weightedIndex || categoryWeights.indexOf(entry) === categoryWeights.length - 1) {
-      selectedCategory = entry.category;
-      break;
-    }
+): GameSnapshot | null {
+  if (snapshot.game.status === "completed" || snapshot.game.turn.phase !== "waiting_for_spin") {
+    return null;
   }
 
-  const itemPool = packPool.flatMap((pack) =>
-    pack.items
-      .filter((item) => item.category === selectedCategory)
-      .map((item) => ({ packId: pack.id, item })),
-  );
+  const wheelDeck = snapshot.game.wheelDeck ?? createWheelDeck(snapshot.game, contentPacks);
+  if (wheelDeck.length === 0) {
+    const endedAt = new Date().toISOString();
+    const result: WheelSpinResult = {
+      id: `wheel-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      category: "end",
+      publicLabel: "The End",
+      selectedItem: null,
+      selectionMode: "game_end",
+      broadcastAt: endedAt,
+    };
+    const event: WheelResultEvent = { type: "wheel.result", result };
 
-  const selectedEntry = itemPool[Math.floor(Math.random() * itemPool.length)] ?? null;
-  const selectedItem = selectedEntry
-    ? {
-        ref: {
-          packId: selectedEntry.packId,
-          itemId: selectedEntry.item.id,
+    return {
+      ...snapshot,
+      game: {
+        ...snapshot.game,
+        status: "completed",
+        wheelDeck: [],
+        turn: {
+          ...snapshot.game.turn,
+          phase: "after_spin",
         },
-        title: selectedEntry.item.title,
-        prompt: selectedEntry.item.prompt,
-        answer: selectedEntry.item.answer,
-        notes: selectedEntry.item.notes,
-      }
-    : null;
+        stagedOutcome: {
+          category: "end",
+          item: {
+            ref: { packId: "system", itemId: "the-end" },
+            title: "The End",
+            prompt: "",
+            answer: null,
+            notes: null,
+          },
+          stagedAt: endedAt,
+        },
+      },
+      updatedAt: endedAt,
+      recentEvents: [...snapshot.recentEvents, event as GameEvent].slice(-25),
+    };
+  }
+
+  const activePlayer = snapshot.game.players.find(
+    (player) => player.id === snapshot.game.turn.currentPlayerId,
+  );
+  const canDrawAction = (activePlayer?.activeRules.length ?? 0) > 0;
+  const selectedIndex = canDrawAction
+    ? 0
+    : wheelDeck.findIndex((entry) => entry.category !== "action");
+  const selectedEntry = selectedIndex < 0 ? undefined : wheelDeck[selectedIndex];
+  if (!selectedEntry) {
+    return null;
+  }
+
+  const selectedCategory = selectedEntry.category;
+  const selectedItem = selectedEntry.item;
+  const remainingDeck = wheelDeck.filter((_entry, index) => index !== selectedIndex);
 
   const result: WheelSpinResult = {
     id: `wheel-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     category: selectedCategory,
     publicLabel: selectedCategory,
     selectedItem,
-    selectionMode: "weighted_random",
+    selectionMode: "shuffled_deck",
     broadcastAt: new Date().toISOString(),
   };
 
   const nextState: GameState = {
     ...snapshot.game,
     status: snapshot.game.status === "setup" ? "in_progress" : snapshot.game.status,
+    actionCopiesPerItem: snapshot.game.actionCopiesPerItem ?? 2,
+    wheelDeck: remainingDeck,
     turn: {
       ...snapshot.game.turn,
       phase: "after_spin",
     },
-    stagedOutcome: selectedItem && (
-      selectedCategory === "question"
-      || selectedCategory === "challenge"
-      || selectedCategory === "rule"
-      || selectedCategory === "action"
-    )
-      ? {
-          category: selectedCategory,
-          item: selectedItem,
-          stagedAt: new Date().toISOString(),
-        }
-      : null,
+    stagedOutcome: {
+      category: selectedCategory,
+      item: selectedItem,
+      stagedAt: new Date().toISOString(),
+    },
   };
 
   const event: WheelResultEvent = {
